@@ -18,7 +18,9 @@ Supabase   erapor_kepala · erapor_baris · erapor_kv  (lewat fungsi erapor_muat
 | --- | --- |
 | `public/index.html` | Tampilan aplikasi (Index.html + 3 baris tambahan) |
 | `public/gas-shim.js` | Pengganti `google.script.run` → memanggil `/api/rpc` |
-| `public/migrasi.html` | Halaman untuk memindahkan data dari file .xlsx spreadsheet |
+| `public/migrasi.html` | Halaman untuk memindahkan data dari file .xlsx spreadsheet (juga untuk memulihkan cadangan) |
+| `public/cadangan.html` | Halaman unduh cadangan seluruh data sebagai .xlsx (khusus Admin) |
+| `api/detak.js` | Detak harian otomatis agar project Supabase gratis tidak dijeda |
 | `api/rpc.js` | Satu pintu API di Vercel |
 | `lib/Code.gs` | Kode server Apps Script, **tanpa perubahan** |
 | `lib/gas.js` | Pengganti SpreadsheetApp, CacheService, dll. di Node.js |
@@ -68,6 +70,24 @@ Supabase   erapor_kepala · erapor_baris · erapor_kv  (lewat fungsi erapor_muat
 4. Pilih file .xlsx, lalu klik **Mulai impor**. Tunggu sampai muncul *Selesai*.
 5. Buka alamat utama dan login dengan **akun dan password lama** dari aplikasi Apps Script.
 
+## Detak harian (anti-jeda)
+
+Project Supabase gratis akan dijeda kalau 1 minggu tidak dipakai, misalnya saat libur. `vercel.json` sudah berisi jadwal **Cron** yang memanggil `/api/detak` setiap hari pukul ±03.00 WIB. Detak ini hanya menulis satu catatan waktu di `erapor_kv` dan tidak menyentuh data rapor.
+
+- Cek di Vercel: **Settings → Cron Jobs**. Di sana harus ada `/api/detak`, jadwal `0 20 * * *` (jam UTC).
+- Opsional, untuk keamanan: tambahkan variabel `CRON_SECRET` di Vercel, berisi teks acak panjang, lalu Redeploy. Setelah itu hanya Vercel yang bisa memanggil detak.
+- Bila project terlanjur dijeda: buka dashboard Supabase lalu klik **Restore project**. Datanya tetap utuh.
+
+## Cadangan data (.xlsx)
+
+1. Buka `https://<alamat-vercel-anda>/cadangan.html`, lalu login sebagai **Admin**.
+2. Klik **Unduh cadangan (.xlsx)**. Satu file berisi semua sheet akan terunduh, dengan susunan yang sama seperti spreadsheet Apps Script.
+3. Simpan di tempat aman (Google Drive atau flashdisk), misalnya **setiap akhir semester**.
+
+**Memulihkan:** buka `migrasi.html`, pilih file cadangan, lalu klik **Mulai impor**. Seluruh data di database diganti dengan isi file itu.
+
+> File cadangan dibuat untuk dipulihkan lewat aplikasi ini. Kalau dibuka di Excel, sel foto dan logo yang sangat panjang bisa terpotong. Jadi jangan menyimpan ulang file itu dari Excel lalu memulihkannya.
+
 ## Masa uji coba (berdampingan dengan Apps Script)
 
 - Aplikasi Apps Script tetap dipakai seperti biasa. Versi web hanya untuk mencoba.
@@ -101,10 +121,7 @@ Jangan mengubah data langsung di sini. Lakukan perubahan lewat aplikasi.
 
 ## Cadangan
 
-Supabase paket gratis **tidak** menyimpan cadangan otomatis yang bisa diunduh. Sebaiknya Anda rutin menyimpan cadangan sendiri dengan salah satu cara berikut:
-
-- **SQL Editor:** jalankan `select sheet, data from erapor_baris order by sheet, urut;`, lalu **Export → CSV**.
-- **Command line:** `pg_dump` dengan connection string dari tombol **Connect**.
+Supabase paket gratis **tidak** menyimpan cadangan otomatis. Pakai halaman `cadangan.html` (lihat bagian *Cadangan data*) secara rutin.
 
 ## Catatan teknis
 

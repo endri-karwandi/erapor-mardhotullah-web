@@ -118,16 +118,61 @@ begin
 end;
 $$;
 
+-- ---------- Detak harian: menjaga project gratis tidak dijeda saat libur ----------
+drop function if exists public.erapor_detak();
+create or replace function public.erapor_detak()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into erapor_kv (kunci, nilai, kedaluwarsa) values ('detak', now()::text, now() + interval '30 days')
+  on conflict (kunci) do update set nilai = excluded.nilai, kedaluwarsa = excluded.kedaluwarsa;
+  delete from erapor_kv where kedaluwarsa < now();
+  return jsonb_build_object('waktu', now());
+end;
+$$;
+
+-- ---------- Cadangan: daftar sheet & isi per halaman ----------
+create or replace function public.erapor_cadangan_info()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_object_agg(k.sheet, jsonb_build_object(
+           'kolom', k.kolom,
+           'jumlah', (select count(*) from erapor_baris b where b.sheet = k.sheet))), '{}'::jsonb)
+    from erapor_kepala k;
+$$;
+
+create or replace function public.erapor_cadangan(nama text, mulai integer, batas integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(x.data order by x.urut, x.rid), '[]'::jsonb)
+    from (select b.data, b.urut, b.rid from erapor_baris b where b.sheet = nama
+          order by b.urut, b.rid offset greatest(mulai, 0) limit least(greatest(batas, 1), 5000)) x;
+$$;
+
 -- Fungsi hanya boleh dipanggil server
 revoke all on function public.erapor_muat(boolean)  from public;
 revoke all on function public.erapor_simpan(jsonb)   from public;
 revoke all on function public.erapor_impor(jsonb)    from public;
+revoke all on function public.erapor_detak()        from public;
+revoke all on function public.erapor_cadangan_info() from public;
+revoke all on function public.erapor_cadangan(text, integer, integer) from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke all on function public.erapor_muat(boolean), public.erapor_simpan(jsonb), public.erapor_impor(jsonb) from anon, authenticated';
+    execute 'revoke all on function public.erapor_muat(boolean), public.erapor_simpan(jsonb), public.erapor_impor(jsonb), public.erapor_detak(), public.erapor_cadangan_info(), public.erapor_cadangan(text, integer, integer) from anon, authenticated';
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    execute 'grant execute on function public.erapor_muat(boolean), public.erapor_simpan(jsonb), public.erapor_impor(jsonb) to service_role';
+    execute 'grant execute on function public.erapor_muat(boolean), public.erapor_simpan(jsonb), public.erapor_impor(jsonb), public.erapor_detak(), public.erapor_cadangan_info(), public.erapor_cadangan(text, integer, integer) to service_role';
     execute 'grant all on public.erapor_kepala, public.erapor_baris, public.erapor_kv to service_role';
   end if;
 end $$;

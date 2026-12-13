@@ -6,6 +6,10 @@
     "api/rpc.js": {
       "includeFiles": "lib/**",
       "maxDuration": 30
+    },
+    "api/detak.js": {
+      "includeFiles": "lib/**",
+      "maxDuration": 10
     }
   },
   "headers": [
@@ -21,6 +25,12 @@
           "value": "same-origin"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/detak",
+      "schedule": "0 20 * * *"
     }
   ]
 }

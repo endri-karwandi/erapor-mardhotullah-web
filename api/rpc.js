@@ -35,6 +35,16 @@ async function migrasi(token, p) {
   return { sheet: p.sheet, baris: n };
 }
 
+/** Cadangan: tanpa sheet = daftar sheet & jumlah baris; dengan sheet = isi per halaman (khusus Admin). */
+async function cadangan(token, p) {
+  const snap = await db.muat(false);
+  const cek = gas.jalankan(snap, 'cekAdminMigrasi_', [token]);
+  if (cek.galat !== undefined) throw new Error(cek.galat);
+  p = p || {};
+  if (!p.sheet) return await db.cadanganInfo();
+  return await db.cadangan(String(p.sheet), Number(p.mulai) || 0, Math.min(Number(p.batas) || 1000, 5000));
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.status(405).json({ ok: false, pesan: 'Gunakan POST.' }); return; }
@@ -46,6 +56,7 @@ module.exports = async function handler(req, res) {
   try {
     let hasil;
     if (fn === 'migrasi') hasil = await migrasi(args[0], args[1]);
+    else if (fn === 'cadangan') hasil = await cadangan(args[0], args[1]);
     else if (BOLEH.indexOf(fn) >= 0) hasil = await jalankanFungsi(fn, args);
     else { res.status(400).json({ ok: false, pesan: 'Fungsi tidak dikenal.' }); return; }
     res.status(200).json({ ok: true, hasil: hasil });
