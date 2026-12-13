@@ -1,0 +1,8 @@
+{
+  "name": "erapor-mardhotullah-web",
+  "version": "4.2.0",
+  "private": true,
+  "description": "E-Rapor PP Mardhotullah Al Islamy — versi web (Vercel + Supabase)",
+  "engines": { "node": "22.x" },
+  "scripts": {}
+}
